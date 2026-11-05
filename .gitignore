@@ -2,6 +2,7 @@
 # in git. The small cholesterol-family .xyz / .gjf.log files stay tracked.
 /data/*.h5
 /data/*.hdf5
+/data/*.npz
 
 # Model checkpoints: the pretrained starting point and the checkpoints
 # produced by running 01_transfer_learning/. Fetched by
@@ -29,3 +30,7 @@ __pycache__/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Force-training job logs / submission records (cluster-specific)
+/04_force_training/logs/
+/04_force_training/jobs/submitted.txt
