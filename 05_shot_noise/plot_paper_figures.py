@@ -26,6 +26,7 @@ plt.rcParams.update({
     "mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.it": "Arial:italic", "mathtext.bf": "Arial:bold",
     "figure.facecolor": "white", "savefig.facecolor": "white",
     "axes.titlelocation": "left", "axes.titleweight": "regular", "lines.solid_capstyle": "round",
+    "legend.frameon": False,
 })
 deep = sns.color_palette()
 RZRY, CLASSIC = deep[2], deep[0]          # as in the bar charts: classical blue, R_z R_y green
