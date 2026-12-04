@@ -56,19 +56,19 @@ differences and pretrained RMSEs quoted in the text. Expected output:
 (relative difference = (RMSE_classical − RMSE_RzRy) / RMSE_classical; D1 pretrained test RMSE:
 3.20 kcal/mol for ANI, 1.70 for ANI-1x with energy-only pretraining, 1.15 with λ = 0.1.)
 
-**2. Recompute the test RMSEs from the supplied checkpoints** (minutes, CPU). The assets contain the
+**2. Recompute the test RMSEs from the supplied checkpoints** (2 minutes, CPU; run in `04_force_training/`). The assets contain the
 eight pretrained models `model/EF_pretrain/best_EF_pre_l{2-5}_4qu_lam{0.1,0}.pt` and all D1, `l = 1`
 transfer models (classic / Ry / RzRy, 5 seeds, λ = 0.1 and 0), plus a cache with the D1–D4 *test*
 conformers (`data/ani1x_ef_cache_test_D1-4.npz`), which is all `evaluate.py` needs:
 
 ```
-python evaluate.py --out-dir results/EF_test_recomputed --kind pretrain --lam 0.1 --layers 1 2 3 4
-python evaluate.py --out-dir results/EF_test_recomputed --kind RzRy --lam 0.1 --D 1 --layers 1 --depths 1
-python evaluate.py --out-dir results/EF_test_recomputed --kind classic --lam 0.1 --D 1 --layers 1
+python evaluate.py --out-dir ../results/EF_test_recomputed --kind pretrain --lam 0.1 --layers 1 2 3 4
+python evaluate.py --out-dir ../results/EF_test_recomputed --kind RzRy --lam 0.1 --D 1 --layers 1 --depths 1
+python evaluate.py --out-dir ../results/EF_test_recomputed --kind classic --lam 0.1 --D 1 --layers 1
 ```
 
 and likewise with `--lam 0` and `--kind Ry`. (`--out-dir` keeps the supplied `results/EF_test/*.csv`
-untouched; the columns are the same.)
+untouched; the columns are the same, and the recomputed RMSEs agree with the supplied ones.)
 
 **3. Retrain everything** (about 20 GPU-hours for pretraining and 42 CPU-hours for all 480 transfer
 runs on the machine of the paper: A40 / Xeon). Needs the full ANI-1x data:
