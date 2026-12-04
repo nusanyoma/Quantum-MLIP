@@ -76,7 +76,8 @@ class TransferANI:
 
         return ani_nn
 
-    def load_ani(self):
+    def build_ani(self):
+        """AEV computer + per-element networks of L_pre (untrained)."""
         device = self.device
         AEV = AEV_constant(device)
         species_order = ["H", "C", "N", "O"]
@@ -94,18 +95,25 @@ class TransferANI:
         )
 
         ani_model = self.define_ani(aev_computer)
-        model = nn.Sequential(aev_computer, ani_model).to(device)
+        return nn.Sequential(aev_computer, ani_model).to(device)
 
-        l = self.n_layer + 1
-        filename = f"best_Default_nnp_shuffle_l{l}_lr0.001_sigmoid_un_selfE_{self.nwires}qu.pt"
-        model_path = MODEL_DIR / "Classic" / filename
+    def load_ani(self, checkpoint_path=None):
+        """L_pre with pretrained weights (default: the paper's ANI-1 checkpoint)."""
+        model = self.build_ani()
+        if checkpoint_path is None:
+            l = self.n_layer + 1
+            filename = f"best_Default_nnp_shuffle_l{l}_lr0.001_sigmoid_un_selfE_{self.nwires}qu.pt"
+            model_path = MODEL_DIR / "Classic" / filename
+        else:
+            model_path = checkpoint_path
+        device = self.device
         model.load_state_dict(torch.load(str(model_path), map_location=torch.device(device)))
 
         return model
 
-    def transfer_clayer(self):
+    def transfer_clayer(self, checkpoint_path=None):
         device = self.device
-        model = self.load_ani()
+        model = self.load_ani(checkpoint_path)
 
         for param in model.parameters():
             param.requires_grad = False
@@ -179,14 +187,14 @@ class TransferANI:
             nn.init.eye_(layer.weight)
             nn.init.zeros_(layer.bias)
 
-    def transfer_qlayer(self, q_circuit, weight_shapes):
+    def transfer_qlayer(self, q_circuit, weight_shapes, checkpoint_path=None):
         qc_dev = q_circuit.qc_dev
         q_depth = q_circuit.q_depth
         device = self.device
         nwires = self.nwires
         assert nwires == q_circuit.nwires
 
-        model = self.load_ani()
+        model = self.load_ani(checkpoint_path)
 
         for param in model.parameters():
             param.requires_grad = False

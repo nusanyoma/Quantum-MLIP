@@ -41,10 +41,18 @@ def inverse_entangling_layer(nqubits):
 
 
 class BaseCircuit:
-    def __init__(self, qc_dev, q_depth):
+    def __init__(self, qc_dev, q_depth, clamp_eps=None):
         self.qc_dev = qc_dev
         self.nwires = len(qc_dev.wires)
         self.q_depth = q_depth
+        # acos/asin have infinite slope at +-1; forces (dE/dx) pass through it,
+        # so for force training the inputs are clamped to [-1+eps, 1-eps].
+        self.clamp_eps = clamp_eps
+
+    def clamp(self, inputs):
+        if self.clamp_eps is None:
+            return inputs
+        return inputs.clamp(-1 + self.clamp_eps, 1 - self.clamp_eps)
 
 
 class RotCircuit(BaseCircuit):
@@ -56,7 +64,7 @@ class RotCircuit(BaseCircuit):
         @qml.qnode(qc_dev, interface="torch", diff_method="backprop")
         def circuit(inputs, weights):
             # q_weights = weights.reshape(q_depth, 2, nwires, 3)
-            inputs_trans = torch.acos(inputs)
+            inputs_trans = torch.acos(self.clamp(inputs))
             
             # RY_layer(inputs)
             # RZ_layer(inputs)
@@ -87,7 +95,7 @@ class RzRyCircuit(BaseCircuit):
         @qml.qnode(qc_dev, interface="torch", diff_method="backprop")
         def circuit(inputs, weights):
             # q_weights = weights.reshape(q_depth, 2, 2, nwires)
-            inputs_trans = torch.acos(inputs)
+            inputs_trans = torch.acos(self.clamp(inputs))
 
             # RY_layer(inputs)
             # RZ_layer(inputs)
@@ -119,7 +127,7 @@ class RyCircuit(BaseCircuit):
         @qml.qnode(qc_dev, interface="torch", diff_method="backprop")
         def circuit(inputs, weights):
             # q_weights = weights.reshape(q_depth, 2, 1, nwires)
-            inputs_trans = -torch.asin(inputs)
+            inputs_trans = -torch.asin(self.clamp(inputs))
 
             H_layer(nwires)
             qml.AngleEmbedding(inputs_trans, wires=range(nwires), rotation="Y")
