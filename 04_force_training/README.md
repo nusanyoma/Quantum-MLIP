@@ -74,7 +74,7 @@ untouched; the columns are the same, and the recomputed RMSEs agree with the sup
 runs on the machine of the paper: A40 / Xeon). Needs the full ANI-1x data:
 
 ```
-# download ani1x-release.h5 (see the DOI above) to data/, then, once (writes a ~2 GB cache):
+# download ani1x-release.h5 (see the DOI above) to data/, then, once (about 1 minute; writes a ~2 GB cache):
 python prepare_ani1x.py --test-subset            # data/ani1x_ef_cache.npz and the small test-only cache
 
 # L_pre for l+1 = 2..5 layers: 3.8-4.1 h each with lambda = 0.1, 0.9-1.1 h with lambda = 0 (A40)
