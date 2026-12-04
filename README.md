@@ -3,12 +3,15 @@
 This directory is a reproduction package for the numerical results and
 figures in the paper ["Quantum machine learning interatomic
 potential"](https://arxiv.org/abs/2607.27841) (arXiv:2607.27841), covering
-§3.3–3.5. Everything needed to run every script here — the pretrained
-model checkpoints and a small slice of datasets/results — is provided,
-but the large binary files (ANI datasets, model checkpoints, per-epoch
-logs, result pickles) are **not committed to this repository**. They're
-fetched on demand by `./download-assets.sh` into `data/`, `model/`, and
-`results/`, to keep the git history small. See §3.
+§3.3–3.5 and the additions of the revised version: the conditions for an
+improvement by the quantum layer (§3.4.5, Appendix A), the energy + force
+training on ANI-1x (§3.4.6, Appendix B) and the effect of shot noise
+(§3.4.6, Appendix C). Everything needed to run every script here — the
+pretrained model checkpoints and a small slice of datasets/results — is
+provided, but the large binary files (ANI datasets, model checkpoints,
+per-epoch logs, result pickles) are **not committed to this repository**.
+They're fetched on demand by `./download-assets.sh` into `data/`, `model/`,
+and `results/`, to keep the git history small. See §3.
 
 ## 1. Requirements
 
@@ -17,6 +20,9 @@ Python 3.9, plus:
 ```
 pip install -r requirements.txt
 ```
+
+The figure scripts use the Arial font; without it matplotlib falls back to DejaVu Sans
+(a `findfont` warning is printed) and the figures look slightly different.
 
 ## 2. Directory structure
 
@@ -27,7 +33,8 @@ Quantum-MLIP/
 ├── download-assets.sh                    fetches data/, model/, results/ (§3)
 ├── .gitignore
 ├── lib/ani_transfer/                    shared library — model definitions,
-│                                         circuit ansätze, dataset loading
+│                                         circuit ansätze, dataset loading,
+│                                         E+F loss / ANI-1x data (ef_*.py, ani1x.py)
 ├── data/                                 fetched by download-assets.sh (§3).
 ├── model/                                pretrained checkpoints, fetched by
 │                                         download-assets.sh.
@@ -38,11 +45,28 @@ Quantum-MLIP/
 ├── 02_ani_dataset_results/               §3.4 — evaluate + plot
 │   ├── cc_inference.py                   test-set eval (classical)
 │   ├── qc_inference_{Ry,RzRy}.py         test-set eval (quantum)
-│   └── plot_ani_results.py               → figures in out/
-└── 03_cholesterol_validation/            §3.5 — practical-molecule validation
-    ├── inference_ani.py                  per-molecule energy prediction
-    └── transform_coordinates.py          Gaussian16 .gjf.log → .xyz
+│   ├── plot_ani_results.py               → figures in out/
+│   ├── pre_inference.py                  test RMSE of the pretrained L_pre (Appendix A)
+│   └── plot_conditions.py                §3.4.5 / Appendix A: Δ vs pretrained RMSE
+├── 03_cholesterol_validation/            §3.5 — practical-molecule validation
+│   ├── inference_ani.py                  per-molecule energy prediction
+│   └── transform_coordinates.py          Gaussian16 .gjf.log → .xyz
+├── 04_force_training/                    §3.4.6 / Appendix B — energy + force
+│   │                                     training on ANI-1x (own README)
+│   └── prepare_ani1x, pretrain, transfer, evaluate, plot_paper_figures .py
+└── 05_shot_noise/                        §3.4.6 / Appendix C — finite-shot
+                                          measurement noise at inference (own README)
 ```
+
+Which script / command produces which result of the paper:
+
+| Paper | Command (from the directory) | Output |
+|---|---|---|
+| §3.3–3.4 figures | `02_ani_dataset_results`: `python plot_ani_results.py` | `out/rmse_*.png`, `learning_curve_*.png`, `improvement_dataset.png` |
+| §3.5 | `03_cholesterol_validation`: `python inference_ani.py <molecule> <original\|classic\|quantum>` | energy of one molecule |
+| §3.4.5, Appendix A | `02_ani_dataset_results`: `python plot_conditions.py` | `out/conditions_*.png`, Spearman ρ, #(Δ>0) |
+| §3.4.6, Appendix B | `04_force_training`: `python plot_paper_figures.py` | `results/paper_figures/appendix_*_EF.png`, relative differences |
+| §3.4.6, Appendix C | `05_shot_noise`: `bash run_all.sh` | `results/paper_figures/appendix_shot_*.png`, `results/shot_noise/sstar.csv` |
 
 ## 3. Fetch the data and model checkpoints
 
@@ -52,8 +76,10 @@ Quantum-MLIP/
 
 Run this once before anything else. `data/`, `model/`, and `results/` are
 **not** part of this repository's git history (see `.gitignore`) — they're
-~106MB of datasets and checkpoints, hosted externally and fetched/extracted
-by this script instead.
+~120MB of datasets and checkpoints (GitHub Release `assets-v2`), hosted externally and
+fetched/extracted by this script instead. (`assets-v2` is `assets-v1` plus the files of
+the revised version's new sections; if you already extracted `assets-v1`, running the
+script simply completes it.)
 
 **Fetched by `download-assets.sh`** (large; listed in `.gitignore`, not in
 git history):
@@ -65,6 +91,12 @@ git history):
 | `model/Classic_transfer/best_CC_s04_{1,2,3}layer_4qu_seed0.pt`, `model/Quantum_transfer/best_QC_s04_{1,2,3}layer_4qu_d1_seed0_all_RzRy.pt` | Already-trained transfer models for the cholesterol validation's exact configuration (`D4`, `n_q=4`, seed 0) | Lets `03_cholesterol_validation/inference_ani.py` run immediately |
 | `results/valid/{Classic_transfer,Quantum_transfer}/*.txt` (39 files) | Per-epoch validation-RMSE logs for `D1` (`l=1..4`, `n_q=4`, seed 0, both ansätze, `d∈{1,5}`) and `D1`–`D4` (`l=1`, `n_q=4`, seeds 0–4) | Lets `plot_ani_results.py` draw the learning-curve panels and the `improvement_dataset.png` baseline immediately |
 | `02_ani_dataset_results/*.pickle` | `CC_rmse_dict.pickle` / `QC_rmse_dict_{Ry,RzRy}.pickle` — aggregated test-RMSE over the full `(D, n_q, l, d, seed)` grid | Lets `plot_ani_results.py` draw the bar-chart figures immediately, without needing the full training grid re-run |
+| `02_ani_dataset_results/PRE_rmse_dict.pickle` | Test RMSE of the pretrained `L_pre` for every `(D, n_q, l)` | The x-axis of the conditions figure (`plot_conditions.py`) |
+| `model/Classic_transfer/best_CC_s01_1layer_4qu_seed{0..4}.pt`, `model/Quantum_transfer/best_QC_s01_1layer_4qu_d1_seed{0..4}_RzRy.pt` | The 5 trained classical and `R_zR_y` transfer models of `D1`, `n_q=4`, `l=1`, `d=1` (ANI) | The ANI model of the shot-noise study (`05_shot_noise/`) |
+| `data/ani1x_ef_cache_test_D1-4.npz` (9.5 MB) | The D1–D4 *test* conformers of ANI-1x (energies, forces) and the fitted self energies | Test data of `04_force_training/evaluate.py` and `05_shot_noise/` without downloading ANI-1x (5.6 GB, needed only for retraining) |
+| `model/EF_pretrain/best_EF_pre_l{2..5}_4qu_lam{0.1,0}.pt` (8 files) | E+F (λ = 0.1) and energy-only (λ = 0) pretrained `L_pre` on ANI-1x | Starting point of `04_force_training/transfer.py`; baseline of Appendix B |
+| `model/EF_transfer/best_EF_{classic,Ry,RzRy}_s01_1layer_4qu*_seed{0..4}_lam{0.1,0}.pt` (30 files) | The E+F transfer models of `D1`, `n_q=4`, `l=1` | The E+F model of the shot-noise study; recomputing the `D1` test RMSEs |
+| `results/EF_test/*.csv` (8 files) | Per-seed test RMSEs (energy, force) of all E+F models of Appendix B (`D1`–`D4`, `l=1..4`, `n_q=4`) | Lets `04_force_training/plot_paper_figures.py` draw the Appendix-B figures immediately |
 
 **Already in git** (small enough to commit directly):
 
@@ -138,3 +170,34 @@ arguments (matching the `.xyz` files in `data/`):
 `cholesterol_optimized_`, `cholestanol_optimized`, `epicholesterol_optimized`,
 `7-dehydrocholesterol_optimized`. To compare against the DFT reference,
 `grep "SCF Done" data/<file>.gjf.log | tail -1`.
+
+### Step D — Conditions for improvement by the quantum layer (§3.4.5, Appendix A)
+
+```
+cd 02_ani_dataset_results
+python plot_conditions.py         # reads CC / QC_{Ry,RzRy} / PRE pickles
+python pre_inference.py           # only to regenerate PRE_rmse_dict.pickle (GPU recommended)
+```
+
+`plot_conditions.py` writes `out/conditions_{RzRy,Ry}_d{1,5}.png` (Figs. of §3.4.5 and Appendix A)
+and `out/conditions_summary.csv`, and prints the statistics quoted in the text: for `R_zR_y`, `d=1`
+Spearman ρ = 0.75 over the 48 conditions and Δ > 0 in 44 of 48; ρ = 0.65 for `d=5`; for `R_y`
+Δ > 0 in only 17 of 48.
+
+### Step E — Energy + force training on ANI-1x (§3.4.6, Appendix B)
+
+See [`04_force_training/README.md`](04_force_training/README.md). From the supplied results:
+
+```
+cd 04_force_training
+python plot_paper_figures.py
+```
+
+### Step F — Shot noise (§3.4.6, Appendix C)
+
+See [`05_shot_noise/README.md`](05_shot_noise/README.md). From the supplied checkpoints:
+
+```
+cd 05_shot_noise
+bash run_all.sh
+```
