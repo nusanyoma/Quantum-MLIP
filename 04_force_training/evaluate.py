@@ -2,8 +2,10 @@
 
 ``--kind pretrain`` evaluates L_pre itself (the baseline the transfer models
 start from); the other kinds evaluate the best transfer checkpoints. Each call
-writes one CSV under results/EF_test/; ``--summary`` aggregates all of them
-(mean and std over seeds).
+writes one CSV under results/EF_test/ (``--out-dir`` writes elsewhere, e.g. to recompute the
+supplied numbers without overwriting them); ``--summary`` aggregates all CSVs of that
+directory (mean and std over seeds). Only the D1-D4 test sets are needed, so the test-only
+cache of the release assets is sufficient.
 
 Examples:
     python evaluate.py --kind pretrain --layers 1 2 3 4 --lam 0.1
@@ -11,6 +13,7 @@ Examples:
     python evaluate.py --summary
 """
 import argparse
+import pathlib
 from itertools import product
 
 import pandas as pd
@@ -28,13 +31,15 @@ OUT_DIR = RESULTS_DIR / "EF_test"
 KEYS = ["kind", "lam", "D", "n_layer", "nq", "depth"]
 
 
-def summarize():
-    df = pd.concat([pd.read_csv(p) for p in sorted(OUT_DIR.glob("*.csv"))], ignore_index=True)
+def summarize(out_dir):
+    df = pd.concat([pd.read_csv(p) for p in sorted(out_dir.glob("*.csv"))], ignore_index=True)
     summary = (df.groupby(KEYS)[["e_rmse", "f_rmse"]].agg(["mean", "std", "count"]).round(4))
     pd.set_option("display.width", 200)
     pd.set_option("display.max_rows", 500)
     print(summary)
-    summary.to_csv(RESULTS_DIR / "EF_test_summary.csv")
+    path = RESULTS_DIR / "EF_test_summary.csv" if out_dir == OUT_DIR else out_dir.parent / f"{out_dir.name}_summary.csv"
+    summary.to_csv(path)
+    print("wrote", path)
 
 
 def main():
@@ -49,16 +54,19 @@ def main():
     parser.add_argument("--batch-size", type=int, default=1024)
     parser.add_argument("--clamp-eps", type=float, default=1e-6)
     parser.add_argument("--tag", default="")
+    parser.add_argument("--out-dir", default=None,
+                        help="directory of the per-call CSVs (default: results/EF_test)")
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
 
+    out_dir = pathlib.Path(args.out_dir) if args.out_dir else OUT_DIR
     if args.summary:
-        summarize()
+        summarize(out_dir)
         return
     if args.kind is None:
         parser.error("--kind is required unless --summary is given")
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     quantum = args.kind in ("Ry", "RzRy")
     device = torch.device("cuda" if not quantum and torch.cuda.is_available() else "cpu")
     depths = args.depths if quantum else [0]
@@ -90,7 +98,7 @@ def main():
                          "n_test": test.n_samples})
             print(rows[-1])
 
-    out = OUT_DIR / f"{args.kind}_lam{args.lam:g}_nq{'-'.join(map(str, args.nq))}{args.tag}.csv"
+    out = out_dir / f"{args.kind}_lam{args.lam:g}_nq{'-'.join(map(str, args.nq))}{args.tag}.csv"
     pd.DataFrame(rows).to_csv(out, index=False)
     print("wrote", out)
 
