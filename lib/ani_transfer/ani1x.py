@@ -11,12 +11,18 @@ is converted once by :func:`prepare_cache` into a flat, ragged ``.npz`` cache:
 - D_n is the subset of conformers with n non-hydrogen atoms.
 
 Units: energies in Hartree, coordinates in Angstrom, forces in Hartree/Angstrom.
+
+:func:`export_test_subset` writes the small cache of the D1-D4 *test* conformers that is shipped
+with the release assets; it has the same layout, so :class:`ANI1xDataset` reads either file
+(the full cache is preferred when both exist).
 """
+import pathlib
+
 import numpy as np
 import torch
 import h5py
 
-from ani_transfer.paths import ANI1X_H5, ANI1X_CACHE
+from ani_transfer.paths import ANI1X_H5, ANI1X_CACHE, ANI1X_TEST_CACHE
 
 SPECIES_ORDER = ["H", "C", "N", "O"]
 Z_TO_INDEX = {1: 0, 6: 1, 7: 2, 8: 3}
@@ -82,10 +88,39 @@ def prepare_cache(h5_path=ANI1X_H5, cache_path=ANI1X_CACHE, seed=42, ratios=(0.6
     return cache_path
 
 
+def export_test_subset(cache_path=ANI1X_CACHE, out_path=ANI1X_TEST_CACHE, max_heavy=4):
+    """Write the test conformers with 1..max_heavy non-hydrogen atoms (D1-D4) as a small cache.
+
+    Self energies are kept as fitted on the *full* train split, so the subtracted energies are
+    identical to those of the full cache.
+    """
+    d = np.load(cache_path)
+    keep = (d["split"] == SPLITS["test"]) & (d["n_heavy"] >= 1) & (d["n_heavy"] <= max_heavy)
+    conf = np.flatnonzero(keep)
+    natoms = d["natoms"][conf]
+    offsets_old = d["offsets"][conf]
+    atom_idx = (offsets_old[:, None] + np.arange(int(natoms.max()))[None, :])
+    atom_idx = atom_idx[np.arange(int(natoms.max()))[None, :] < natoms[:, None]]   # row-major = conformer order
+    out = {k: d[k][conf] for k in ("energies", "natoms", "n_heavy", "counts", "split")}
+    out["species"] = d["species"][atom_idx]
+    out["coordinates"] = d["coordinates"][atom_idx]
+    out["forces"] = d["forces"][atom_idx]
+    out["offsets"] = np.concatenate([[0], np.cumsum(natoms, dtype=np.int64)[:-1]])
+    out["self_energies"] = d["self_energies"]
+    np.savez_compressed(out_path, **out)
+    print(f"Saved {len(conf)} test conformers (D1-D{max_heavy}) to {out_path}")
+    return out_path
+
 class ANI1xDataset:
     """Ragged in-memory ANI-1x with self energies subtracted."""
 
-    def __init__(self, cache_path=ANI1X_CACHE):
+    def __init__(self, cache_path=None):
+        if cache_path is None:
+            cache_path = ANI1X_CACHE if ANI1X_CACHE.exists() else ANI1X_TEST_CACHE
+        if not pathlib.Path(cache_path).exists():
+            raise FileNotFoundError(
+                f"{cache_path} not found: run ./download-assets.sh (test-set cache) or "
+                "04_force_training/prepare_ani1x.py (full cache from ani1x-release.h5)")
         d = np.load(cache_path)
         self.species = d["species"]
         self.coordinates = d["coordinates"]
@@ -99,6 +134,10 @@ class ANI1xDataset:
 
     def indices(self, split, n_heavy=None):
         mask = self.split == SPLITS[split]
+        if not mask.any():
+            raise RuntimeError(
+                f"this cache has no '{split}' conformers (the shipped test-only cache is enough for "
+                "evaluate.py and 05_shot_noise/; training needs the full cache from prepare_ani1x.py)")
         if n_heavy is not None:
             mask &= self.n_heavy == n_heavy
         return np.flatnonzero(mask)

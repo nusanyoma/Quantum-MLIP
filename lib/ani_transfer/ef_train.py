@@ -123,8 +123,15 @@ def train_ef(
     if not log_path.exists():
         with open(log_path, "w") as f:
             f.write(LOG_HEADER)
+    # a resumed run re-validates the epoch that the previous run already logged
+    last_logged = -1
+    if start_epoch > 1:
+        last_row = log_path.read_text().splitlines()[-1].split("\t")[0]
+        last_logged = int(last_row) if last_row.isdigit() else -1
 
     def log(epoch, train_stats, valid_stats, t0):
+        if epoch <= last_logged:
+            return
         lr = optimizers[0].param_groups[0]["lr"]
         row = [epoch, lr, train_stats["loss"], train_stats["e_rmse"], train_stats["f_rmse"],
                valid_stats["loss"], valid_stats["e_rmse"], valid_stats["f_rmse"], time.time() - t0]
