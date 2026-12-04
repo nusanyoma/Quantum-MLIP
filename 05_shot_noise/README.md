@@ -28,9 +28,8 @@ Z-expectation estimates of each circuit:
 `S*` is the smallest `S` such that, for `S` and every larger `S`, the quantum RMSE is below the
 classical RMSE of the same seed in at least 95 % of the (seed, draw) pairs (criterion *stable*; the
 criterion *mean* of `analyze.py` additionally uses the 95 % confidence interval of the mean).
-Because the estimators are unbiased, `E[RMSE_noisy²] = RMSE_exact² + κ²/S`, and `sanity_checks.py`
-verifies the sampler and the parameter-shift force against independent calculations (a numpy
-state-vector simulator, PennyLane's own finite-shot execution, autograd).
+Because the estimators are unbiased, `E[RMSE_noisy²] = RMSE_exact² + κ²/S`; `analyze.py` also
+reports the break-even `S_cross` that follows from it.
 
 ## Reproducing Appendix C
 
@@ -49,7 +48,6 @@ python precompute.py --family paper     # exact probabilities and exact RMSEs; c
 python precompute.py --family ef        # same, plus du/dr for the force
 python run_sweep.py --family paper      # results/shot_noise/paper_sweep.csv
 python run_sweep.py --family ef         # results/shot_noise/ef_sweep.csv
-python sanity_checks.py                 # results/shot_noise/sanity_report.txt (optional)
 python analyze.py                       # summary_*.csv and sstar.csv
 python plot_paper_figures.py energy     # results/paper_figures/appendix_shot_energy_paper.png
 python plot_paper_figures.py ef         # results/paper_figures/appendix_shot_energy_force_ef.png
@@ -67,8 +65,8 @@ on the rest of the grid, and the result is the same on every run.
 | ANI-1x, force (kcal/mol/Å) | 4.86 | 4.48 | 2×10^4 |
 
 (`sstar.csv` also lists the criterion *mean* and the analytic break-even
-`S_cross = κ²/(RMSE_classic² − RMSE_exact²)`. The exact RMSEs of the `ef` family are the same
-numbers as in `results/EF_test/*.csv` of `04_force_training/evaluate.py`.)
+`S_cross = κ²/(RMSE_classic² − RMSE_exact²)`. The exact RMSEs of the `ef` family agree with
+the test RMSEs in `results/EF_test/*.csv` of `04_force_training/evaluate.py`.)
 
 ## Files
 
@@ -79,7 +77,6 @@ numbers as in `results/EF_test/*.csv` of `04_force_training/evaluate.py`.)
 | `precompute.py` | stage A: caches and exact metrics → `results/shot_noise/{paper,ef}_{exact,classic}.csv`, `cache/` |
 | `run_sweep.py` | stage B: the shot-noise sweep → `{paper,ef}_sweep.csv` |
 | `analyze.py` | stage C: summaries and `S*` → `summary_{E_paper,E_ef,F_ef}.csv`, `sstar.csv` |
-| `sanity_checks.py` | checks of the sampler and of the parameter-shift force → `sanity_report.txt` |
 | `plot_paper_figures.py` | the two figures of Appendix C |
 
 ## Notes
