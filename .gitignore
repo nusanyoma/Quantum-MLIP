@@ -20,9 +20,10 @@
 # PBS job scripts tied to the specific HPC cluster these were run on
 # (queue names, module versions, a venv path local to that machine) —
 # not portable, and not needed to run anything above (see README.md).
-# download-assets.sh is the one generic entry-point script and is kept.
+# download-assets.sh and 05_shot_noise/run_all.sh are generic and kept.
 *.sh
 !/download-assets.sh
+!/05_shot_noise/run_all.sh
 
 # Python cache
 __pycache__/
